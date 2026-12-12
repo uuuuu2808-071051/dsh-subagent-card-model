@@ -45,7 +45,7 @@ node verify.mjs   # 55 项：inject 声明、slot 注册、模型解析、长路
 
 ## 安装
 
-从 [Releases](https://github.com/<你的GitHub用户名>/dsh-subagent-card-model/releases) 下载最新的 `.tgz`（不要解压），然后：
+从 [Releases](https://github.com/uuuuu2808-071051/dsh-subagent-card-model/releases) 下载最新的 `.tgz`（不要解压），然后：
 
 ```
 dsh plugin --profile <你的 profile> add <下载路径>\dsh-subagent-card-model-0.1.5.tgz
