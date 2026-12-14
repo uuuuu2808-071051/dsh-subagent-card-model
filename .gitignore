@@ -1,0 +1,6 @@
+# Build artifacts and working copies — source of truth is the 5 published files + verify.mjs
+*.tgz
+stage/
+unpack-check*/
+unpack-final/
+node_modules/

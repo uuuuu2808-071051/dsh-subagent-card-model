@@ -1,0 +1,31 @@
+{
+  "name": "dsh-subagent-card-model",
+  "version": "0.3.3",
+  "description": "Session panel: model-first model display (model·effort value + tertiary provider line) on subagent hover cards (v1) and, in subagent windows, self-drawn siblings/shared-task sections with one-click switching and right-click pinned cards (v2). Read-only UI, official slots only.",
+  "type": "module",
+  "license": "MIT",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client/index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib/index.js",
+    "lib/client/index.js",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web"
+    }
+  },
+  "engines": {
+    "node": ">=20",
+    "dsh": "^0.3.0-rc.1"
+  }
+}

@@ -1,0 +1,7 @@
+# Register this plugin's own row in the profile's bundle list. The browser half
+# only APPENDS to official hover cards via the official keyed details slot and
+# adds two panel sections via the official section slot; it does not shadow or
+# replace any shipped UI.
+- insert:
+    - id: subagent-card-model
+      name: dsh-subagent-card-model
