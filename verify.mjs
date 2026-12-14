@@ -24,7 +24,7 @@ function check(cond, label) {
 // ---------- Static checks ----------
 check(clientSrc.includes('id: "dsh-subagent-card-model"'), 'client module id correct')
 check(pkg.name === 'dsh-subagent-card-model', 'package name matches')
-check(pkg.version === '0.3.3', 'version is 0.3.3')
+check(pkg.version === '0.3.4', 'version is 0.3.4')
 check(pkg.dsh?.client?.platform === 'web', 'client platform is web')
 check(pkg.dsh?.client?.inject === undefined, 'no dsh.client.inject list')
 check(pkg.peerDependencies === undefined && pkg.peerDependenciesMeta === undefined, 'no peerDependencies')
@@ -57,7 +57,7 @@ check(stripped.includes('position-area:inline-start span-block-end') && !strippe
 check(!stripped.includes('固定'), 'v0.2.3: no 右键固定 / 已固定 wording in the shipped code')
 check(stripped.includes('lastTurnEndedAt'), 'v0.2.3: status band reads subagentTiming.lastTurnEndedAt')
 check(stripped.includes('.dsh-scm-provider{color:var(--dsw-alias-label-tertiary)'), 'v0.3.0: provider line styled tertiary')
-check(!clientSrc.includes('chooseLines') && !clientSrc.includes('ResizeObserver'), 'v0.3.0: slash wrap retired (measureFaceOf returns in 0.3.3 only as the provider-ladder probe)')
+check(!clientSrc.includes('chooseLines') && !clientSrc.includes('measureFaceOf'), 'no old wrap or body font probe')
 
 // ---------- Execute factory & capture slot registrations ----------
 let loaded = null
@@ -76,7 +76,8 @@ const sb = {
     createElement: () => ({
       style: { cssText: '' }, textContent: '',
       setAttribute() {},
-      getBoundingClientRect() { return { width: measure7(this.textContent) } },
+      remove() {},
+      getBoundingClientRect() { measurements++; return { width: measure7(this.textContent) } },
     }),
     body: { appendChild: () => {}, removeChild: () => {} },
     addEventListener: () => {}, removeEventListener: () => {},
@@ -108,15 +109,22 @@ const layoutEffects = []
 const effects = []
 let hookIdx = 0
 let hookStore = []
-let boxWidth = 320
+let boxWidth = 176, measurements = 0
 const measure7 = (s) => s.length * 7
 
 const jsx = (type, props) => {
+  // Mounted cards have their own hook slots, independent of subsequent rows.
+  if (type?.name === 'CardBody') {
+    const saved = [hookStore, hookIdx]
+    hookStore = cardHooks; hookIdx = 0
+    try { return type(props) } finally { [hookStore, hookIdx] = saved }
+  }
   if (typeof type === 'function') return type(props || {})
   const p = props || {}
   if (p.ref && typeof p.ref === 'object') {
     p.ref.current = {
       clientWidth: boxWidth,
+      ownerDocument: sb.document, appendChild() {},
       getBoundingClientRect: () => ({ width: measure7(typeof p.children === 'string' ? p.children : '') }),
       contains: () => false,
     }
@@ -128,7 +136,8 @@ react = {
   useState: (init) => {
     const i = hookIdx++
     if (!(i in hookStore)) hookStore[i] = typeof init === 'function' ? init() : init
-    const set = (v) => { hookStore[i] = typeof v === 'function' ? v(hookStore[i]) : v }
+    const store = hookStore
+    const set = (v) => { store[i] = typeof v === 'function' ? v(store[i]) : v }
     setters[i] = set
     return [hookStore[i], set]
   },
@@ -216,7 +225,9 @@ function deepTexts(node, acc = []) {
 function svgsOf(node) {
   return flatten(node).filter(n => n && typeof n === 'object' && n.type === 'svg')
 }
+let cardHooks = []
 function renderWith(comp, props) {
+  cardHooks = []
   hookStore = []; hookIdx = 0; setters.length = 0; layoutEffects.length = 0; effects.length = 0
   let out = comp(props)
   for (let passLoop = 0; passLoop < 5 && (layoutEffects.length > 0 || effects.length > 0); passLoop++) {
@@ -245,9 +256,9 @@ const childCatalogState = {
     parent1: {
       running: false,
       projectionValues: { subagentCatalog: [
-        { id: 'childA', createdAt: 1, mode: 'continuable', label: '审查员', name: 'reviewer' },
+        { id: 'childA', createdAt: 4, mode: 'continuable', label: '审查员', name: 'reviewer' },
         { id: 'childB', createdAt: 2, mode: 'one-shot', label: '一次性' },
-        { id: 'childX', createdAt: 3, mode: 'external', label: '外部' },
+        { id: 'childX', createdAt: 1, mode: 'external', label: '外部' },
       ] },
     },
     childA: { running: true, projectionValues: { subagentTiming:{settledMs:0,active:{since:sb.Date.now()-83000,through:sb.Date.now()}}, modelSelection: ROUTE_A, tokenUsage: { uncachedInputTokens: 100, outputTokens: 50, cacheReadTokens: 30, cacheWriteTokens: 20 } } },
@@ -256,9 +267,9 @@ const childCatalogState = {
   },
   projectionsBySession: {
     parent1: { state: 'ready', values: { subagentCatalog: [
-      { id: 'childA', createdAt: 1, mode: 'continuable', label: '审查员', name: 'reviewer' },
+      { id: 'childA', createdAt: 4, mode: 'continuable', label: '审查员', name: 'reviewer' },
       { id: 'childB', createdAt: 2, mode: 'one-shot', label: '一次性' },
-      { id: 'childX', createdAt: 3, mode: 'external', label: '外部' },
+      { id: 'childX', createdAt: 1, mode: 'external', label: '外部' },
     ] } },
   },
 }
@@ -303,6 +314,7 @@ const listSubOut = renderWith(sibReg.comp, {
   dismissOverlay: () => {}, useDocumentPortal: () => undefined,
 })
 const subDeep = deepTexts(listSubOut)
+check(measurements === 0, 'closed rows never measure providers')
 check(subDeep.includes('minimax-code/MiniMax-M3.1-Flash·high'), 'siblings: list row keeps the full sub-channeled model id·effort')
 check(subDeep.filter(t => t.includes('MiniMax-M3.1-Flash·high') && !t.includes('/')).length === 0, 'siblings: list row never splits at the last slash')
 const subLine = flatten(out).find(n => n.props?.className === 'dsh-scm-sub' || n.props?.['data-scm-model'] !== undefined)
@@ -388,6 +400,26 @@ cards()
 check(!textsOf(tree).includes('延迟加载') && textsOf(tree).includes('需迁移'), 'migration invalidates subtree')
 
 // flattenCatalog pure checks
+{
+  const state = {...childCatalogState, projectionsBySession:{...childCatalogState.projectionsBySession}}
+  let calls = 0
+  const section = mod.createSiblingsSection({list:{getSnapshot:()=>state}, refreshProjections(id){
+    if(id==='childB' && ++calls===1) return Promise.reject(new Error('offline'))
+    return Promise.resolve()
+  }}, {})
+  const input = {sessionId:'me',useSessions:useSessionsState(state)}
+  renderWith(section,input)
+  await Promise.resolve()
+  for(let i=0;i<2;i++) {
+    state.projectionsBySession.parent1={values:{subagentCatalog:[...state.projectionsBySession.parent1.values.subagentCatalog]}}
+    hookIdx=0; section(input); for(const effect of effects.splice(0)) effect()
+  }
+  check(calls===2, 'failed top-up retries on catalog update, successful top-up stays deduplicated')
+}
+const roots = Object.freeze([{id:'old',createdAt:1},{id:'missing'},{id:'new',createdAt:2},{id:'tie',createdAt:2}])
+const sorted = mod.flattenCatalog({projectionsBySession:{root:{values:{subagentCatalog:roots}},old:{values:{subagentCatalog:[{id:'a',createdAt:3},{id:'b',createdAt:4}]}}}},'root')
+check(sorted.map(r=>r.id).join() === 'new,tie,old,b,a,missing', 'stable newest-first per level, undated last, no global sort')
+check(sorted[3].parentId==='old' && roots[0].id==='old', 'parent and immutable source preserved')
 const flat = mod.flattenCatalog(childCatalogState, 'parent1')
 check(flat.length === 3, 'flattenCatalog lists parent catalog entries')
 check(flat[0].parentId === 'parent1' && flat[0].label === '审查员' && flat[0].name === 'reviewer', 'flattenCatalog row shape')
@@ -460,6 +492,10 @@ check(textsOf(subOut).includes('MiniMax-M3.1-Flash·high'), 'v1: value line show
 const subProvider = flatten(subOut).filter(n => n.props?.className === 'dsh-scm-provider')
 check(subProvider.length === 1 && (subProvider[0].props.children === 'magpie-anthropic/minimax-code' || subProvider[0].props.children === 'minimax-code'), 'v1: provider line shows the remaining prefix (ladder-shrunk under the sandbox measure)')
 check(['magpie-anthropic/minimax-code', 'minimax-code'].includes(subProvider[0].props.children) && measure7(String(subProvider[0].props.children)) <= 176, 'v1: ladder output fits the card value budget (28ch=196px → head dropped)')
+boxWidth=240
+const wide=renderWith(registrations[0].comp,{itemId:'childSub',useSessions:useSessionsState(listRouteState)})
+check(textsOf(wide).includes('magpie-anthropic/minimax-code'), 'wide column uses actual width and keeps full provider')
+boxWidth=176
 const missing = renderWith(registrations[0].comp, { itemId: 'unknown', useSessions })
 check(missing === null, 'v1: renders nothing when session has no model')
 const taskOut = renderWith(registrations[1].comp, {
@@ -576,6 +612,11 @@ check(mod.providerPrefixOf('magpie/foo/', 40, measure7) === 'foo/', 'provider la
 check(mod.providerPrefixOf('p/verylongsegmentname/', 50, measure7) === '…verylo' || measure7('…verylo') > 50 && mod.providerPrefixOf('p/verylongsegmentname/', 50, measure7) === '…', 'provider ladder: trailing slash never yields an empty ladder result')
 check(mod.providerPrefixOf('magpie', 0, measure7) === 'magpie' && mod.providerPrefixOf('magpie', -5, measure7) === 'magpie' && mod.providerPrefixOf('magpie', Number.NaN, measure7) === 'magpie', 'provider ladder: non-positive width leaves the text to the CSS ellipsis')
 // v0.3.3 N2/N3: degenerate ids stay informative.
+check(mod.modelProviderOf({provider:'p',model:'foo/bar/'})==='p' && mod.modelValueOf({model:'foo/bar/'})==='foo/bar/', 'nested trailing slash never duplicates a channel')
+check(mod.providerPrefixOf('a😀b',3,s=>s.length)==='…a', 'never split surrogate pairs')
+check(mod.providerPrefixOf('ae\u0301b',3,s=>s.length)==='…a', 'never split combining marks')
+let reads=0
+check(mod.providerPrefixOf('x'.repeat(100),176,s=>{reads++;return measure7(s)})==='…'+'x'.repeat(24) && reads<=8, 'binary search bounds layout reads')
 check(mod.modelValueOf({ provider: 'magpie/foo', model: 'bar/', effort: 'high' }) === 'bar/·high', 'modelValueOf: trailing-slash model id falls back to the whole id')
 check(mod.modelValueOf({ provider: 'p', model: 'bar/' }) === 'bar/', 'modelValueOf: trailing-slash id without effort stays whole')
 check(mod.modelProviderOf({ provider: 'p', model: 'a//b' }) === 'p/a', 'modelProviderOf: empty "//" segments dropped from the prefix')
@@ -606,13 +647,10 @@ check(mod.modelProviderOf({ provider: 'p', model: 'bar/' }) === 'p', 'modelProvi
   const openCard = renderCards()
   check(openCard !== undefined, 'v2 card: opens for a sub-channeled row')
   if (openCard !== undefined) {
-    const cardTexts = deepTexts(openCard)
+    for (const effect of layoutEffects.splice(0)) effect()
+    const cardTexts = deepTexts(renderCards())
     check(cardTexts.includes('MiniMax-M3.1-Flash·high'), 'v2 card: value line = last-slash segment·effort')
-    // The provider line goes through the ladder; with the sandbox measure
-    // (7px/char) the 28-char prefix exceeds the 176px budget and drops its
-    // head segment, so assert the shrunk form (mirrors real fonts, where it
-    // fits whole — the ladder returns it untouched then).
-    check(cardTexts.some(t => t === 'magpie-anthropic/minimax-code' || t === 'minimax-code'), 'v2 card: provider line = remaining prefix (ladder-shrunk under the sandbox measure)')
+    check(cardTexts.includes('minimax-code'), 'v2: 176px column drops first segment')
     check(cardTexts.filter(t => t.includes('minimax-code/MiniMax-M3.1-Flash')).length === 0, 'v2 card: storage-boundary string never rendered')
   }
 }

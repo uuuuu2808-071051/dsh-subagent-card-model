@@ -1,6 +1,6 @@
 {
   "name": "dsh-subagent-card-model",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "description": "Session panel: model-first model display (model·effort value + tertiary provider line) on subagent hover cards (v1) and, in subagent windows, self-drawn siblings/shared-task sections with one-click switching and right-click pinned cards (v2). Read-only UI, official slots only.",
   "type": "module",
   "license": "MIT",
