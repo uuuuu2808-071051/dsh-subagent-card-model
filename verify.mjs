@@ -24,7 +24,9 @@ function check(cond, label) {
 // ---------- Static checks ----------
 check(clientSrc.includes('id: "dsh-subagent-card-model"'), 'client module id correct')
 check(pkg.name === 'dsh-subagent-card-model', 'package name matches')
-check(pkg.version === '0.3.4', 'version is 0.3.4')
+check(pkg.version === '0.36', 'version is 0.36')
+check(pkg.engines?.dsh === '^0.4.0-rc.1', 'engines.dsh accepts DSH 0.4.0-rc.1')
+check(pkg.files?.includes('verify.mjs'), 'packed files include auditable verification source')
 check(pkg.dsh?.client?.platform === 'web', 'client platform is web')
 check(pkg.dsh?.client?.inject === undefined, 'no dsh.client.inject list')
 check(pkg.peerDependencies === undefined && pkg.peerDependenciesMeta === undefined, 'no peerDependencies')
@@ -454,6 +456,46 @@ const migrationState = {
 const migrationFlat = mod.flattenCatalog(migrationState, 'parent1')
 check(migrationFlat.length === 1 && migrationFlat[0].migration === true, 'flattenCatalog: migration-required row listed but not recursed')
 check(mod.addressOf(migrationFlat[0]) === undefined, 'migration rows are not openable')
+// DSH 0.4 also exposes the migration state on the child's projection snapshot.
+const snapshotMigrationState = {
+  byId: { parent1: {}, mid: {} },
+  projectionsBySession: {
+    parent1: { values: { subagentCatalog: [{ id: 'mid', createdAt: 1, mode: 'continuable', label: '旧格式' }] } },
+    mid: { state: 'migration-required', values: { subagentCatalog: [{ id: 'below', createdAt: 2, mode: 'one-shot', label: '不可见' }] } },
+  },
+}
+const snapshotMigrationFlat = mod.flattenCatalog(snapshotMigrationState, 'parent1')
+check(snapshotMigrationFlat.length === 1 && snapshotMigrationFlat[0].migration === true, 'flattenCatalog: projection snapshot migration state also stops recursion')
+check(mod.addressOf(snapshotMigrationFlat[0]) === undefined, 'projection snapshot migration rows are not openable')
+
+// The cached row list must notice a migration state that appears later:
+// the Host reports it on the projection snapshot, while the catalog array
+// and the summary row stay byte-identical.
+{
+  const state = {
+    byId: { me: { origin: 'subagent', parentId: 'parent1' }, parent1: {}, childA: {} },
+    projectionsBySession: {
+      parent1: { state: 'ready', values: { subagentCatalog: [{ id: 'childA', createdAt: 4, mode: 'continuable', label: '审查员', name: 'reviewer' }] } },
+      childA: { state: 'ready', values: {} },
+    },
+  }
+  const section = mod.createSiblingsSection({
+    list: { getSnapshot: () => state },
+    refreshProjections: () => Promise.resolve(),
+  }, {})
+  const input = {
+    sessionId: 'me', useSessions: useSessionsState(state), useSessionStatus: undefined,
+    dismissOverlay: () => {}, useDocumentPortal: () => undefined,
+  }
+  const fresh = renderWith(section, input)
+  check(textsOf(fresh).includes('审查员') && !textsOf(fresh).includes('需迁移'), 'migration cache: a fresh child row is navigable')
+  // Same catalog array, same summary row, new projection state.
+  state.projectionsBySession.childA = { state: 'migration-required', values: {} }
+  hookIdx = 0
+  const after = section(input)
+  check(textsOf(after).includes('需迁移'), 'migration cache: a later migration state invalidates the cached row list')
+  check(textsOf(after).includes('审查员'), 'migration cache: the row itself stays listed')
+}
 
 check(mod.addressOf({ ...flat[2] }) === undefined, 'external rows are not openable')
 check(JSON.stringify(mod.addressOf(flat[0])) === JSON.stringify({ parentSessionId: 'parent1', childSessionId: 'childA', mode: 'continuable' }), 'addressOf builds official address shape')
@@ -538,6 +580,39 @@ const emptyTeam = renderWith(teamReg.comp, {
   sessionId: 'me', useSessions: useSessionsState({ byId: {}, projectionsBySession: {} }), useDocumentPortal: () => undefined,
 })
 check(emptyTeam === null, 'team: null when team projection absent')
+// The Team board is rooted at the tree root (the Lead Session), which has no
+// parent at all: reading a parent's projection hid the section exactly where
+// the board lives.
+const leadTeamState = {
+  byId: { lead: {} },
+  projectionsBySession: {
+    lead: { values: { agentTeam: {
+      enabled: true,
+      tasks: [{ id: 'task-9', status: 'in_progress', subject: '根任务', description: '', ownerId: 'lead', ownerName: 'lead', ready: true }],
+    } } },
+  },
+}
+const leadOut = renderWith(teamReg.comp, {
+  sessionId: 'lead', useSessions: useSessionsState(leadTeamState), useDocumentPortal: () => undefined,
+})
+check(leadOut !== null && textsOf(leadOut).includes('根任务'), 'team: the Lead session (no parent) shows its own board')
+// A deleted task is not on the board (official TeamBoard filters it).
+const deletedTeamState = {
+  byId: { lead: {} },
+  projectionsBySession: {
+    lead: { values: { agentTeam: {
+      enabled: true,
+      tasks: [
+        { id: 'task-a', status: 'in_progress', subject: '保留任务', description: '', ownerId: 'lead', ownerName: 'lead', ready: true },
+        { id: 'task-b', status: 'deleted', subject: '已删任务', description: '', ownerId: 'lead', ownerName: 'lead', ready: true },
+      ],
+    } } },
+  },
+}
+const deletedOut = renderWith(teamReg.comp, {
+  sessionId: 'lead', useSessions: useSessionsState(deletedTeamState), useDocumentPortal: () => undefined,
+})
+check(textsOf(deletedOut).includes('保留任务') && !textsOf(deletedOut).includes('已删任务'), 'team: deleted tasks are not on the board')
 
 // ---------- v0.3.1: value/provider split at the last slash ----------
 // The display split is "shortest recognizable model id" — the segment after
