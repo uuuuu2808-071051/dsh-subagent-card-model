@@ -24,10 +24,11 @@ function check(cond, label) {
 // ---------- Static checks ----------
 check(clientSrc.includes('id: "dsh-subagent-card-model"'), 'client module id correct')
 check(pkg.name === 'dsh-subagent-card-model', 'package name matches')
-check(pkg.version === '0.36.0', 'version is 0.36.0 (semver: three parts, pnpm-parseable)')
+check(pkg.version === '0.3.6', 'version is 0.3.6')
 // pnpm rejects a two-part version ("0.36") with ERR_PNPM_BAD_PACKAGE_JSON,
-// which blocks every later install of this plugin. Keep the strict semver
-// shape: MAJOR.MINOR.PATCH with numeric parts and optional prerelease.
+// which blocks every later install of this plugin. The release number is
+// 0.3.6 (the 0.3.x line), and the strict semver shape below keeps it that
+// way: MAJOR.MINOR.PATCH with numeric parts and optional prerelease.
 check(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(pkg.version ?? ''), `version "${pkg.version}" is strict semver (pnpm-parseable)`)
 check(pkg.engines?.dsh === '^0.4.0-rc.1', 'engines.dsh accepts DSH 0.4.0-rc.1')
 check(pkg.files?.includes('verify.mjs'), 'packed files include auditable verification source')
